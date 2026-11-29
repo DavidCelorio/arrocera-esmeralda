@@ -294,10 +294,19 @@ const server = http.createServer(async (req, res) => {
 });
 
 (async () => {
+  console.log('[inicio] Node ' + process.version + '; Redis configurado: ' + (REMOTE ? 'sí' : 'no') + '; puerto: ' + PORT);
+  console.log('[inicio] Cargando base de datos...');
   db = (await rd('db.json', null)) || { rev: 1, state: initial() };
+  console.log('[inicio] Base de datos cargada.');
+  console.log('[inicio] Cargando sesiones...');
   sess = await rd('sessions.json', {});
+  console.log('[inicio] Sesiones cargadas.');
+  console.log('[inicio] Cargando suscripciones...');
   subs = await rd('subs.json', {});
+  console.log('[inicio] Suscripciones cargadas.');
+  console.log('[inicio] Configurando notificaciones push...');
   await setupVapid();
+  console.log('[inicio] Notificaciones push configuradas.');
   server.listen(PORT, () => console.log('Arrocera La Esmeralda en el puerto ' + PORT + (REMOTE ? ' (datos en Upstash)' : ' (datos en archivos)')));
-})().catch(e => { console.error('No se pudo iniciar:', e); process.exit(1); });
+})().catch(e => { console.log('[ERROR DE INICIO]', e && (e.stack || e.message || e)); process.exit(1); });
 for (const sg of ['SIGTERM', 'SIGINT']) process.on(sg, async () => { try { await flush(); } catch (e) {} process.exit(0); });
