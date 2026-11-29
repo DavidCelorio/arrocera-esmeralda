@@ -1,5 +1,5 @@
 /* Service Worker – Arrocera La Esmeralda
-   Permite notificaciones push aunque la app esté cerrada. */
+   Recibe notificaciones push aunque la página esté cerrada. */
 
 self.addEventListener('install', event => {
   self.skipWaiting();
@@ -31,6 +31,8 @@ self.addEventListener('push', event => {
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     renotify: true,
+    // Solicita el sonido predeterminado del sistema; el navegador/SO lo controla.
+    silent: false,
     vibrate: [200, 100, 200],
     data: { url: data.url || '/#alertas' },
     actions: [
