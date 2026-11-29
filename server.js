@@ -238,16 +238,6 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { token: newSession(u), user: u.u, rev: db.rev, state: viewFor(u) });
       }
 
-      if (p === '/api/bootstrap' && req.method === 'POST') { // crea el primer administrador (solo si no hay ninguno)
-        if (tooMany(ip)) return send(res, 429, { error: 'Demasiados intentos.', field: 'u' });
-        const d = await body(req), S = st();
-        if (S.users.length) return send(res, 409, { error: 'Ya hay un administrador. Pídele que te cree un usuario.', field: 'u' });
-        if (!d.u || !d.n || !d.em || String(d.pw || '').length < 6) return send(res, 400, { error: 'Datos incompletos.', field: 'u' });
-        const u = { u: cl(d.u, 40).trim(), n: cl(d.n, 80).trim(), em: cl(d.em, 120).trim(), pw: hash(d.pw), rol: 'Administrador', bl: false };
-        S.users.push(u); S.co = cl(d.co, 120); saveDb();
-        return send(res, 200, { token: newSession(u), user: u.u, rev: db.rev, state: viewFor(u) });
-      }
-
       const user = authUser(req, url);
       if (!user) return send(res, 401, { error: 'Sesión no válida.' });
 
