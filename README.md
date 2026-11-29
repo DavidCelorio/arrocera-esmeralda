@@ -1,6 +1,6 @@
 # Arrocera La Esmeralda
 
-App de gestión de planta con alertas en tiempo real y notificaciones push.
+App de gestión con alertas en tiempo real y notificaciones push.
 
 ## Arranque local (prueba)
 
