@@ -80,6 +80,8 @@ const cl = (s, n) => String(s == null ? '' : s).replace(/[<>]/g, '').slice(0, n)
 
 /* ---------- permisos (igual que en la app) ---------- */
 const isAdm = u => u.rol === 'Administrador';
+const MAX_ADMINS = 5;
+const adminCount = users => users.filter(u => u.rol === 'Administrador').length;
 const lvl = (u, s) => {
   if (isAdm(u)) return 2;
   const r = st().roles.find(x => x.n === u.rol);
@@ -137,6 +139,7 @@ function applyChanges(user, ch) {
         else if (pw && prev && pw !== prev.pw) pw = prev.pw; // un "h:" enviado a mano no se acepta como nuevo
         return { u: cl(x.u, 40), n: cl(x.n, 80), em: cl(x.em, 120), pw: pw || hash(crypto.randomBytes(8).toString('hex')), rol: cl(x.rol, 40), bl: !!x.bl };
       });
+      if (adminCount(out) > MAX_ADMINS) throw Object.assign(new Error('Solo pueden existir cinco administradores.'), { status: 400 });
       const me = out.find(x => x.u === user.u);
       if (me && me.rol === 'Administrador' && !me.bl && out.some(x => x.rol === 'Administrador' && !x.bl)) S.users = out; // nunca dejar la planta sin administrador
     }
@@ -207,7 +210,7 @@ function pushAlerts(list, by) {
 }
 
 /* ---------- utilidades HTTP ---------- */
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const send = (res, code, obj) => { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(b); };
 const body = req => new Promise((ok, no) => {
   let n = 0; const c = [];
@@ -227,6 +230,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/')) {
       if (p === '/api/vapid') return send(res, 200, { key: vapid ? vapid.publicKey : '' });
 
+<<<<<<< HEAD
       if (p === '/api/register' && req.method === 'POST') {
         if (tooMany(ip)) return send(res, 429, { error: 'Demasiados intentos. Espera 5 minutos.', field: 'pw' });
         const d = await body(req), S = st();
@@ -239,6 +243,20 @@ const server = http.createServer(async (req, res) => {
         S.users.push({ u, n, em, pw: hash(pw), rol: 'Consulta', bl: false });
         saveDb();
         return send(res, 201, { ok: true });
+=======
+      if (p === '/api/setup' && req.method === 'POST') {
+        const d = await body(req), S = st();
+        if (adminCount(S.users) >= MAX_ADMINS) return send(res, 409, { error: 'Se alcanzó el límite máximo de cinco administradores.', field: 'u' });
+        const u = cl(d.u, 40), n = cl(d.n, 80), em = cl(d.em, 120), pw = String(d.pw || '');
+        if (!u || !n || !/^[^ @]+@[^ @]+[.][^ @]+$/.test(em)) return send(res, 400, { error: 'Completa nombre, correo y usuario válidos.', field: 'n' });
+        if (pw.length < 6) return send(res, 400, { error: 'La contraseña debe tener mínimo 6 caracteres.', field: 'pw' });
+        if (S.users.some(x => nn(x.u) === nn(u))) return send(res, 409, { error: 'Ese usuario ya existe.', field: 'u' });
+        if (S.users.some(x => nn(x.em) === nn(em))) return send(res, 409, { error: 'Ese correo ya está registrado.', field: 'em' });
+        const created = { u, n, em, pw: hash(pw), rol: 'Administrador', bl: false };
+        S.users.push(created);
+        saveDb();
+        return send(res, 200, { token: newSession(created), user: u, rev: db.rev, state: viewFor(created) });
+>>>>>>> 81917cd (Add admin setup/recover endpoints, 5-admin limit and external stylesheet)
       }
 
       if (p === '/api/login' && req.method === 'POST') {
@@ -252,15 +270,33 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { token: newSession(u), user: u.u, rev: db.rev, state: viewFor(u) });
       }
 
+      if (p === '/api/recover' && req.method === 'POST') {
+        if (tooMany(ip)) return send(res, 429, { error: 'Demasiados intentos. Espera 5 minutos.', field: 'pw' });
+        const d = await body(req), S = st();
+        const u = S.users.find(x => nn(x.u) === nn(d.u) && nn(x.em) === nn(d.em));
+        if (!u) { fail(ip); return send(res, 400, { error: 'Usuario o correo no coinciden.', field: 'em' }); }
+        if (u.bl) return send(res, 403, { error: 'Usuario bloqueado. Contacta al administrador.', field: 'u' });
+        const pw = String(d.pw || '');
+        if (pw.length < 6) return send(res, 400, { error: 'La contraseña debe tener mínimo 6 caracteres.', field: 'pw' });
+        u.pw = hash(pw);
+        saveDb();
+        return send(res, 200, { ok: true });
+      }
+
       const user = authUser(req, url);
       if (!user) return send(res, 401, { error: 'Sesión no válida.' });
 
       if (p === '/api/state') return send(res, 200, { rev: db.rev, state: viewFor(user) });
 
       if (p === '/api/sync' && req.method === 'POST') {
-        const d = await body(req), news = applyChanges(user, d.changes || {});
-        saveDb(); pushAlerts(news, user.u);
-        return send(res, 200, { rev: db.rev, state: viewFor(user) });
+        try {
+          const d = await body(req), news = applyChanges(user, d.changes || {});
+          saveDb(); pushAlerts(news, user.u);
+          return send(res, 200, { rev: db.rev, state: viewFor(user) });
+        } catch (e) {
+          if (e.status) return send(res, e.status, { error: e.message });
+          throw e;
+        }
       }
 
       if (p === '/api/events') {
