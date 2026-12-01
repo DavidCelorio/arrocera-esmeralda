@@ -52,38 +52,65 @@ const initial = () => ({
   }
 });
 
-// Datos de demostración: se agregan una sola vez y nunca reemplazan información existente.
+// Datos de demostración: se agregan por versión, sin reemplazar ni borrar información existente.
 function seedDemoData(state) {
-  if (state.demoDataSeeded) return false;
+  if ((state.demoDataSeedVersion || 0) >= 2) return false;
   state.forms = state.forms || {};
   const examples = {
     'Variedades de Arroz': [
-      ['Fedearroz 2000', '120-125', '6.5-7.0', 't/ha'],
-      ['Fedearroz 67', '115-120', '6.0-6.8', 't/ha'],
-      ['F2000', '125-130', '6.8-7.2', 't/ha']
+      ['Fedearroz 2000 (DEMO)', '120-125', '6.5-7.0', 't/ha'],
+      ['Fedearroz 67 (DEMO)', '115-120', '6.0-6.8', 't/ha'],
+      ['F2000 (DEMO)', '125-130', '6.8-7.2', 't/ha'],
+      ['Fedearroz 68 (DEMO)', '115-120', '6.2-6.9', 't/ha'],
+      ['Fedearroz 70 (DEMO)', '118-123', '6.4-7.1', 't/ha'],
+      ['Línea Esmeralda 01 (DEMO)', '122-128', '6.7-7.3', 't/ha'],
+      ['Línea Esmeralda 02 (DEMO)', '120-126', '6.3-7.0', 't/ha'],
+      ['Variedad Dorada (DEMO)', '118-124', '6.1-6.8', 't/ha'],
+      ['Variedad Llanera (DEMO)', '125-130', '6.5-7.2', 't/ha'],
+      ['Variedad Horizonte (DEMO)', '119-125', '6.4-7.0', 't/ha'],
+      ['Variedad Primavera (DEMO)', '116-122', '6.0-6.7', 't/ha'],
+      ['Variedad Fortuna (DEMO)', '121-127', '6.6-7.2', 't/ha']
     ],
     'Agricultores y Proveedores': [
-      ['Finca El Recuerdo (DEMO)', '3000000001', 'Saldaña', 'Arroz paddy'],
-      ['Asociación Nuevo Campo (DEMO)', '3000000002', 'Espinal', 'Arroz paddy'],
-      ['Insumos del Valle (DEMO)', '3000000003', 'Cali', 'Fertilizantes']
+      ['Finca El Recuerdo (DEMO)', 'DEMO-AG-001', 'Saldaña', 'Arroz paddy'],
+      ['Asociación Nuevo Campo (DEMO)', 'DEMO-AG-002', 'Espinal', 'Arroz paddy'],
+      ['Insumos del Valle (DEMO)', 'DEMO-PR-001', 'Cali', 'Fertilizantes'],
+      ['Finca La Esperanza (DEMO)', 'DEMO-AG-003', 'Guamo', 'Arroz paddy'],
+      ['Productores Unidos (DEMO)', 'DEMO-AG-004', 'Purificación', 'Arroz paddy'],
+      ['Finca El Paraíso (DEMO)', 'DEMO-AG-005', 'Ortega', 'Arroz paddy'],
+      ['Agroinsumos La 14 (DEMO)', 'DEMO-PR-002', 'Espinal', 'Semillas e insumos'],
+      ['Finca Los Naranjos (DEMO)', 'DEMO-AG-006', 'Saldaña', 'Arroz paddy'],
+      ['Cooperativa San Miguel (DEMO)', 'DEMO-AG-007', 'Flandes', 'Arroz paddy'],
+      ['Distribuciones Agrarias (DEMO)', 'DEMO-PR-003', 'Ibagué', 'Fertilizantes'],
+      ['Finca La Ilusión (DEMO)', 'DEMO-AG-008', 'Coyaima', 'Arroz paddy'],
+      ['Empaques del Centro (DEMO)', 'DEMO-PR-004', 'Girardot', 'Empaques']
     ],
     'Operaciones de Cosecha y Molino': [
       ['Recepción de paddy (DEMO)', 'LOTE-DEMO-001', '12500', 'kg'],
       ['Secado de arroz (DEMO)', 'LOTE-DEMO-001', '11800', 'kg'],
-      ['Trilla y clasificación (DEMO)', 'LOTE-DEMO-001', '8200', 'kg']
+      ['Trilla y clasificación (DEMO)', 'LOTE-DEMO-001', '8200', 'kg'],
+      ['Recepción de paddy (DEMO)', 'LOTE-DEMO-002', '14800', 'kg'],
+      ['Prelimpieza (DEMO)', 'LOTE-DEMO-002', '14500', 'kg'],
+      ['Secado de arroz (DEMO)', 'LOTE-DEMO-002', '13900', 'kg'],
+      ['Trilla y clasificación (DEMO)', 'LOTE-DEMO-002', '9700', 'kg'],
+      ['Recepción de paddy (DEMO)', 'LOTE-DEMO-003', '11200', 'kg'],
+      ['Secado de arroz (DEMO)', 'LOTE-DEMO-003', '10600', 'kg'],
+      ['Trilla y clasificación (DEMO)', 'LOTE-DEMO-003', '7400', 'kg'],
+      ['Empaque de arroz blanco (DEMO)', 'LOTE-DEMO-003', '7200', 'kg'],
+      ['Despacho de producto terminado (DEMO)', 'LOTE-DEMO-003', '6800', 'kg']
     ]
   };
   for (const [name, rows] of Object.entries(examples)) {
     const form = state.forms[name];
-    if (form && Array.isArray(form.rows)) {
-      const cols = form.cols || [];
-      rows.forEach(row => {
-        const normalized = row.slice(0, cols.length);
-        while (normalized.length < cols.length) normalized.push('');
-        if (!form.rows.some(existing => JSON.stringify(existing) === JSON.stringify(normalized))) form.rows.push(normalized);
-      });
-    }
+    if (!form || !Array.isArray(form.rows)) continue;
+    const cols = form.cols || [];
+    rows.forEach(row => {
+      const normalized = row.slice(0, cols.length);
+      while (normalized.length < cols.length) normalized.push('');
+      if (!form.rows.some(existing => JSON.stringify(existing) === JSON.stringify(normalized))) form.rows.push(normalized);
+    });
   }
+
   state.f = Array.isArray(state.f) ? state.f : [];
   const factors = [
     ['Económico','Variación del precio de compra del arroz paddy y de los costos de transporte.','Amenaza','Alto','Corto','Revisar precios semanalmente y negociar acuerdos de suministro.'],
@@ -91,21 +118,54 @@ function seedDemoData(state) {
     ['Ecológico','Temporadas de lluvia pueden afectar la humedad del grano recibido.','Amenaza','Medio','Corto','Monitorear humedad y ajustar la capacidad de secado.'],
     ['Legal','Actualización de requisitos de inocuidad y etiquetado de alimentos.','Amenaza','Medio','Mediano','Mantener lista de verificación y auditorías internas.'],
     ['Social','Disponibilidad de mano de obra en temporadas de cosecha.','Amenaza','Medio','Corto','Planificar turnos y fortalecer vínculos con productores.'],
-    ['Político','Programas de apoyo y asistencia técnica para productores arroceros.','Oportunidad','Medio','Largo','Consultar convocatorias y alianzas del sector.']
+    ['Político','Programas de apoyo y asistencia técnica para productores arroceros.','Oportunidad','Medio','Largo','Consultar convocatorias y alianzas del sector.'],
+    ['Económico','Incremento ficticio en los costos de energía utilizados por el molino.','Amenaza','Medio','Mediano','Comparar consumos mensuales y programar mantenimientos preventivos.'],
+    ['Económico','Mayor demanda regional de arroz empacado en temporadas comerciales.','Oportunidad','Alto','Corto','Preparar inventario y coordinar los despachos.'],
+    ['Tecnológico','Implementación de sensores para controlar temperatura y humedad.','Oportunidad','Alto','Largo','Realizar una prueba piloto en el área de secado.'],
+    ['Tecnológico','Paradas no programadas de equipos por desgaste de componentes.','Amenaza','Alto','Corto','Actualizar el plan de mantenimiento y repuestos críticos.'],
+    ['Ecológico','Disponibilidad variable de agua para actividades agrícolas.','Amenaza','Alto','Mediano','Promover uso eficiente y seguimiento del recurso hídrico.'],
+    ['Ecológico','Aprovechamiento de subproductos del proceso de trilla.','Oportunidad','Medio','Mediano','Evaluar alternativas de aprovechamiento de cascarilla y salvado.'],
+    ['Legal','Necesidad de fortalecer registros de trazabilidad por lote.','Amenaza','Medio','Corto','Estandarizar registros desde recepción hasta despacho.'],
+    ['Legal','Oportunidad de actualizar procedimientos internos de calidad.','Oportunidad','Medio','Mediano','Programar revisión documental y capacitación.'],
+    ['Social','Alianzas con asociaciones de pequeños productores.','Oportunidad','Alto','Largo','Definir acuerdos de compra y acompañamiento técnico.'],
+    ['Social','Rotación de personal durante los picos de cosecha.','Amenaza','Medio','Corto','Preparar inducciones y turnos de respaldo.'],
+    ['Político','Cambios en programas de apoyo al sector agropecuario.','Amenaza','Medio','Largo','Hacer seguimiento a comunicados y convocatorias oficiales.'],
+    ['Político','Participación en iniciativas locales de fortalecimiento agroindustrial.','Oportunidad','Medio','Largo','Identificar alianzas con entidades y asociaciones regionales.']
   ];
-  factors.forEach((x, i) => state.f.push({ id: 990001 + i, cat:x[0], desc:x[1]+' (DATO FICTICIO DE PRUEBA)', tipo:x[2], imp:x[3], pl:x[4], ctrl:x[5] }));
+  factors.forEach((x, i) => {
+    const id = 990001 + i;
+    if (!state.f.some(item => item.id === id)) state.f.push({ id, cat:x[0], desc:x[1]+' (DATO FICTICIO DE PRUEBA)', tipo:x[2], imp:x[3], pl:x[4], ctrl:x[5] });
+  });
+
   state.al = Array.isArray(state.al) ? state.al : [];
   const now = Date.now();
   const alerts = [
     ['Recepción y Báscula','Preventiva','Verificar calibración de la báscula antes del siguiente turno.',false,'Activa'],
     ['Secado y Silos','Informativa','Revisar el registro de humedad del lote DEMO-001.',false,'En revisión'],
-    ['Mantenimiento','Crítica','Ejemplo de prueba: inspeccionar el sistema de ventilación del secador.',true,'Resuelta']
+    ['Mantenimiento','Crítica','Ejemplo de prueba: inspeccionar el sistema de ventilación del secador.',true,'Resuelta'],
+    ['Cultivos y Lotes','Preventiva','Confirmar que el lote DEMO-002 tenga completa su ficha de recepción.',false,'Activa'],
+    ['Recepción y Báscula','Informativa','Revisar que los comprobantes de pesaje de prueba estén archivados.',false,'Resuelta'],
+    ['Secado y Silos','Crítica','Registro de demostración: temperatura del secador fuera del rango definido.',true,'En revisión'],
+    ['Molino y Trilla','Preventiva','Programar revisión de zarandas antes del procesamiento del lote DEMO-003.',false,'Activa'],
+    ['Empaque y Bodega','Informativa','Verificar disponibilidad de material de empaque para el turno siguiente.',false,'Activa'],
+    ['Despachos y Logística','Preventiva','Confirmar programación ficticia de despacho del lote DEMO-002.',false,'Resuelta'],
+    ['Mantenimiento','Preventiva','Registrar inspección de rutina de bandas transportadoras.',false,'Activa'],
+    ['Cultivos y Lotes','Informativa','Actualizar el seguimiento de humedad del lote DEMO-003.',false,'En revisión'],
+    ['Molino y Trilla','Crítica','Alerta de prueba: revisar el funcionamiento del sistema de extracción de polvo.',true,'Activa'],
+    ['Empaque y Bodega','Preventiva','Realizar conteo de inventario de sacos y etiquetas de demostración.',false,'Resuelta'],
+    ['Despachos y Logística','Informativa','Verificar los datos de la orden ficticia de salida DEMO-004.',false,'Activa'],
+    ['Recepción y Báscula','Preventiva','Revisar limpieza del área de pesaje al cierre del turno.',false,'En revisión']
   ];
   alerts.forEach((x, i) => {
+    const id = 990101 + i;
+    if (state.al.some(item => item.id === id)) return;
     const ts = now - (i + 1) * 3600000;
-    state.al.push({ id: 990101 + i, zona:x[0], sev:x[1], desc:x[2]+' (DATO FICTICIO)', stop:x[3], user:'DEMO', ts, est:x[4], hist:[{ts,u:'DEMO',est:'Activa'}, ...(x[4] === 'Activa' ? [] : [{ts:ts+60000,u:'DEMO',est:x[4]}])] });
+    const history = [{ ts, u:'DEMO', est:'Activa' }];
+    if (x[4] !== 'Activa') history.push({ ts:ts + 60000, u:'DEMO', est:x[4] });
+    state.al.push({ id, zona:x[0], sev:x[1], desc:x[2]+' (DATO FICTICIO)', stop:x[3], user:'DEMO', ts, est:x[4], hist:history });
   });
   state.demoDataSeeded = true;
+  state.demoDataSeedVersion = 2;
   return true;
 }
 
