@@ -52,6 +52,63 @@ const initial = () => ({
   }
 });
 
+// Datos de demostración: se agregan una sola vez y nunca reemplazan información existente.
+function seedDemoData(state) {
+  if (state.demoDataSeeded) return false;
+  state.forms = state.forms || {};
+  const examples = {
+    'Variedades de Arroz': [
+      ['Fedearroz 2000', '120-125', '6.5-7.0', 't/ha'],
+      ['Fedearroz 67', '115-120', '6.0-6.8', 't/ha'],
+      ['F2000', '125-130', '6.8-7.2', 't/ha']
+    ],
+    'Agricultores y Proveedores': [
+      ['Finca El Recuerdo (DEMO)', '3000000001', 'Saldaña', 'Arroz paddy'],
+      ['Asociación Nuevo Campo (DEMO)', '3000000002', 'Espinal', 'Arroz paddy'],
+      ['Insumos del Valle (DEMO)', '3000000003', 'Cali', 'Fertilizantes']
+    ],
+    'Operaciones de Cosecha y Molino': [
+      ['Recepción de paddy (DEMO)', 'LOTE-DEMO-001', '12500', 'kg'],
+      ['Secado de arroz (DEMO)', 'LOTE-DEMO-001', '11800', 'kg'],
+      ['Trilla y clasificación (DEMO)', 'LOTE-DEMO-001', '8200', 'kg']
+    ]
+  };
+  for (const [name, rows] of Object.entries(examples)) {
+    const form = state.forms[name];
+    if (form && Array.isArray(form.rows)) {
+      const cols = form.cols || [];
+      rows.forEach(row => {
+        const normalized = row.slice(0, cols.length);
+        while (normalized.length < cols.length) normalized.push('');
+        if (!form.rows.some(existing => JSON.stringify(existing) === JSON.stringify(normalized))) form.rows.push(normalized);
+      });
+    }
+  }
+  state.f = Array.isArray(state.f) ? state.f : [];
+  const factors = [
+    ['Económico','Variación del precio de compra del arroz paddy y de los costos de transporte.','Amenaza','Alto','Corto','Revisar precios semanalmente y negociar acuerdos de suministro.'],
+    ['Tecnológico','Modernización de equipos de secado y clasificación para mejorar el rendimiento.','Oportunidad','Alto','Mediano','Evaluar inversión y capacitar al personal operativo.'],
+    ['Ecológico','Temporadas de lluvia pueden afectar la humedad del grano recibido.','Amenaza','Medio','Corto','Monitorear humedad y ajustar la capacidad de secado.'],
+    ['Legal','Actualización de requisitos de inocuidad y etiquetado de alimentos.','Amenaza','Medio','Mediano','Mantener lista de verificación y auditorías internas.'],
+    ['Social','Disponibilidad de mano de obra en temporadas de cosecha.','Amenaza','Medio','Corto','Planificar turnos y fortalecer vínculos con productores.'],
+    ['Político','Programas de apoyo y asistencia técnica para productores arroceros.','Oportunidad','Medio','Largo','Consultar convocatorias y alianzas del sector.']
+  ];
+  factors.forEach((x, i) => state.f.push({ id: 990001 + i, cat:x[0], desc:x[1]+' (DATO FICTICIO DE PRUEBA)', tipo:x[2], imp:x[3], pl:x[4], ctrl:x[5] }));
+  state.al = Array.isArray(state.al) ? state.al : [];
+  const now = Date.now();
+  const alerts = [
+    ['Recepción y Báscula','Preventiva','Verificar calibración de la báscula antes del siguiente turno.',false,'Activa'],
+    ['Secado y Silos','Informativa','Revisar el registro de humedad del lote DEMO-001.',false,'En revisión'],
+    ['Mantenimiento','Crítica','Ejemplo de prueba: inspeccionar el sistema de ventilación del secador.',true,'Resuelta']
+  ];
+  alerts.forEach((x, i) => {
+    const ts = now - (i + 1) * 3600000;
+    state.al.push({ id: 990101 + i, zona:x[0], sev:x[1], desc:x[2]+' (DATO FICTICIO)', stop:x[3], user:'DEMO', ts, est:x[4], hist:[{ts,u:'DEMO',est:'Activa'}, ...(x[4] === 'Activa' ? [] : [{ts:ts+60000,u:'DEMO',est:x[4]}])] });
+  });
+  state.demoDataSeeded = true;
+  return true;
+}
+
 let db, sess, subs, vapid = null;
 const st = () => db.state;
 const saveDb = () => { db.rev++; wr('db.json', db); broadcast(); };
@@ -336,6 +393,7 @@ const server = http.createServer(async (req, res) => {
   console.log('[inicio] Node ' + process.version + '; Redis configurado: ' + (REMOTE ? 'sí' : 'no') + '; puerto: ' + PORT);
   console.log('[inicio] Cargando base de datos...');
   db = (await rd('db.json', null)) || { rev: 1, state: initial() };
+  if (seedDemoData(db.state)) { db.rev = (db.rev || 0) + 1; wr('db.json', db); }
   console.log('[inicio] Base de datos cargada.');
   console.log('[inicio] Cargando sesiones...');
   sess = await rd('sessions.json', {});
