@@ -342,7 +342,7 @@ reportes(){return `<h1>Reportes</h1><div class="sc noprint" style="margin:14px 0
 perfil(){const u=me();return `<h1>Mi perfil</h1><div class="card" style="max-width:460px;margin-top:14px"><label class="fl" style="margin-top:0">Nombre<input value="${esc(u.n)}" readonly></label><label class="fl">Correo<input value="${esc(u.em||'')}" readonly></label><label class="fl">Usuario<input value="${esc(u.u)}" readonly></label><label class="fl">Rol<input value="${esc(u.rol)}" readonly></label></div>`},
 seguridad(){return `<div class="hb"><h1>Seguridad y usuarios</h1></div><div class="card"><div class="hb"><h2>Usuarios</h2><button onclick="userF(-1)">${ic('plus')}Nuevo usuario</button></div><div class="table-wrap"><table><tr><th>Usuario</th><th>Nombre</th><th>Correo</th><th>Contraseña <button class="s ib" aria-label="Mostrar contraseñas" onclick="showPw=!showPw;draw()">${ic('eye',16)}</button></th><th>Rol</th><th>Estado</th><th></th></tr>${S.users.map((u,i)=>`<tr><td>${esc(u.u)}</td><td>${esc(u.n)}</td><td>${esc(u.em||'—')}</td><td>${showPw?esc(u.pw):'••••••••'}</td><td>${esc(u.rol)}</td><td>${u.bl?'<span class="tg A">Bloqueado</span>':'<span class="tg O">Activo</span>'}</td><td class="nw"><button class="s ib" aria-label="Editar usuario" onclick="userF(${i})">${ic('edit')}</button>${u.u==S.me?'':`<button class="s sm" onclick="blk(${i})">${u.bl?'Desbloquear':'Bloquear'}</button> <button class="s ib" aria-label="Eliminar usuario" onclick="delU(${i})">${ic('trash')}</button>`}</td></tr>`).join('')}</table></div></div>
 <div class="grid g2"><div class="card"><div class="hb"><h2>Roles y permisos</h2><button class="s sm" onclick="rolF(-1)">${ic('plus')}Nuevo rol</button></div>${S.roles.map((r,i)=>`<p><b>${esc(r.n)}</b> <span class="mu">${r.p?Object.values(r.p).filter(x=>x>0).length+' secciones':'acceso total'}</span> <button class="s ib" aria-label="Editar rol" onclick="rolF(${i})">${ic('edit')}</button>${r.n=='Administrador'?'':`<button class="s ib" aria-label="Eliminar rol" onclick="delRol(${i})">${ic('trash')}</button>`}</p>`).join('')}</div>
-<div class="card"><h2>Base de datos SQL</h2>${S.sql?`<p>Cargada: <b>${esc(S.sql)}</b><br><span class="mu">${S.imp.length} tabla(s) en Formularios</span></p><button class="d" onclick="delDb()">Eliminar base de datos</button>`:`<label class="fl" style="margin-top:0">Archivo .sql<input type="file" accept=".sql,.txt" onchange="importSql(this)"></label><p class="mu" style="margin-top:8px">Se leen CREATE TABLE e INSERT INTO y se crean tablas en Formularios.</p>`}</div></div>
+<div class="card"><h2>Base de datos SQL</h2>${S.sql?`<p>Último archivo importado: <b>${esc(S.sql)}</b><br><span class="mu">${S.imp.length} tabla(s) importada(s) en Formularios</span></p>`:'<p class="mu">Carga un respaldo SQL para convertir sus tablas y registros en Formularios.</p>'}<label class="fl" style="margin-top:0">Seleccionar archivo .sql<input type="file" accept=".sql,.txt,application/sql,text/plain" onchange="importSql(this)"></label><p class="mu" style="margin-top:8px">Primero se analizará el archivo y podrás revisar las tablas y registros antes de importarlos. Los datos existentes no se reemplazan.</p>${S.imp.length?'<button class="d" style="margin-top:12px" onclick="delDb()">Eliminar tablas importadas</button>':''}</div></div>
 <div class="card"><h2 style="margin-top:0">Datos de la plataforma</h2><p class="mu">Vacía factores, alertas y registros y restaura las tablas base. Usuarios y roles no se tocan.</p><button class="d" onclick="resetAll()">Reiniciar datos</button></div>`}};
 /* ---------- acciones ---------- */
 function saveF(e,id){const f=e.target,d=fd(e);if(!need(f,d,['desc']))return;const o={cat:d.cat,desc:d.desc.trim(),tipo:d.tipo,imp:d.imp,pl:d.pl,ctrl:d.ctrl||''};if(id)Object.assign(S.f.find(x=>x.id==id),o);else{S.f.push({id:uid(),...o});f.reset()}save();closeM();draw();toast(id?'Factor actualizado':'Factor guardado',o.desc)}
@@ -381,21 +381,126 @@ function pdfDash(){pdfOut(mkPdf('Dashboard analítico',d=>{const A=cnt('','Amena
 CATS.forEach((c,i)=>{const x=60+i*85,a=cnt(c[0],'Amenaza')/mx*110,o=cnt(c[0],'Oportunidad')/mx*110;d.setFillColor(178,31,36);d.rect(x,240-a,26,a,'F');d.setFillColor(30,126,92);d.rect(x+30,240-o,26,o,'F');d.setFontSize(8);d.text(c[0],x,254)});
 d.autoTable({startY:274,head:[['Entorno','Amenazas','Oportunidades','Total','% del total','Balance']],body:BAL(),headStyles:{fillColor:[178,31,36]},styles:{fontSize:9}})}),'dashboard_arrocera_la_esmeralda.pdf')}
 /* ---------- importador SQL ---------- */
-const Q1=String.fromCharCode(39),Q2=String.fromCharCode(34),Q3=String.fromCharCode(96),BS=String.fromCharCode(92),NL=String.fromCharCode(10),isQ=c=>c==Q1||c==Q2||c==Q3;
-function matchP(s,i){let d=0,q='';for(let k=i;k<s.length;k++){const c=s[k];if(q){if(c==BS)k++;else if(c==q){if(s[k+1]==q)k++;else q=''}}else if(isQ(c))q=c;else if(c=='(')d++;else if(c==')'){d--;if(!d)return k}}return -1}
-function splitTop(s){const o=[];let d=0,q='',b='';for(let k=0;k<s.length;k++){const c=s[k];if(q){b+=c;if(c==BS){b+=s[++k]||''}else if(c==q){if(s[k+1]==q)b+=s[++k];else q=''}}else if(isQ(c)){q=c;b+=c}else if(c=='('){d++;b+=c}else if(c==')'){d--;b+=c}else if(c==','&&!d){o.push(b);b=''}else b+=c}if(b.trim())o.push(b);return o}
-const nm=s=>{let n=s.trim().split('.').pop();[Q1,Q2,Q3,'[',']'].forEach(c=>{n=n.split(c).join('')});return n.trim()};
-const val=v=>{v=v.trim();const q=v[0];if(q==Q1||q==Q2){let o='';const s=v.slice(1,-1);for(let k=0;k<s.length;k++){const c=s[k];if(c==BS){k++;o+=s[k]=='n'?NL:s[k]||''}else if(c==q&&s[k+1]==q){o+=q;k++}else o+=c}return o}return v.toUpperCase()=='NULL'?'':v};
-function parseSql(txt){let t=txt;for(;;){const a=t.indexOf('/*');if(a<0)break;const b=t.indexOf('*/',a);t=t.slice(0,a)+(b<0?'':t.slice(b+2))}
-t=t.split(NL).filter(l=>{l=l.trim();return !l.startsWith('--')&&!l.startsWith('#')}).join(NL).replace(new RegExp('['+String.fromCharCode(9,10,13)+' ]+','g'),' ');const U=t.toUpperCase(),T={};let p=0;
-while((p=U.indexOf('CREATE TABLE',p))>=0){const a=p+12,par=t.indexOf('(',a);if(par<0)break;const e=matchP(t,par);if(e<0)break;const name=nm(t.slice(a,par).replace(/IF NOT EXISTS/i,'')),cols=[];splitTop(t.slice(par+1,e)).forEach(x=>{const f=x.trim().split(' ')[0];if(!f||['PRIMARY','FOREIGN','KEY','UNIQUE','CONSTRAINT','INDEX','CHECK','FULLTEXT'].includes(f.toUpperCase()))return;cols.push(nm(f))});if(name&&cols.length)T[name.toLowerCase()]={name,cols,rows:[]};p=e}
-p=0;while((p=U.indexOf('INSERT INTO',p))>=0){const a=p+11,vi=U.indexOf('VALUES',a);if(vi<0)break;const head=t.slice(a,vi).trim();p=a;if(head.length>1500||head.indexOf(';')>=0)continue;let name=head,ic=null;const hp=head.indexOf('(');if(hp>=0){name=head.slice(0,hp);const he=matchP(head,hp);ic=splitTop(head.slice(hp+1,he<0?head.length:he)).map(nm)}name=nm(name);if(!name)continue;let i=vi+6;const rows=[];
-for(;;){while(t[i]==' '||t[i]==',')i++;if(t[i]!='(')break;const e=matchP(t,i);if(e<0)break;rows.push(splitTop(t.slice(i+1,e)).map(val));i=e+1}
-let tb=T[name.toLowerCase()];if(!tb){const cs=ic||(rows[0]?rows[0].map((x,k)=>'campo'+(k+1)):[]);if(!cs.length)continue;tb=T[name.toLowerCase()]={name,cols:cs,rows:[]}}
-const idx=ic?tb.cols.map(c=>ic.findIndex(x=>x.toLowerCase()==c.toLowerCase())):null;rows.forEach(r=>tb.rows.push(tb.cols.map((c,k)=>{const v=idx?(idx[k]<0?'':r[idx[k]]):r[k];return v==null?'':v})));p=i}
-return Object.values(T).filter(x=>x.cols.length)}
-function importSql(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{let r=[];try{r=parseSql(String(rd.result))}catch(x){}
-if(!r.length)return info('No encontré tablas (CREATE TABLE) ni datos (INSERT INTO) en el archivo.');S.sql=f.name;const out=[];r.forEach(t=>{let k=t.name;if(S.forms[k]&&!S.imp.includes(k))k+=' (sql)';S.forms[k]={cols:t.cols,rows:t.rows};if(!S.imp.includes(k))S.imp.push(k);out.push(t.name+' ('+t.rows.length+')')});save();draw();info('Se importaron '+r.length+' tabla(s) a Formularios: '+esc(out.join(', '))+'.')};rd.readAsText(f);inp.value=''}
+let SQL_PENDING=null;
+const Q1=String.fromCharCode(39),Q2=String.fromCharCode(34),Q3=String.fromCharCode(96),BS=String.fromCharCode(92),NL=String.fromCharCode(10);
+function sqlStatements(src){
+ const s=String(src||'').replace(/^\uFEFF/,'');const out=[];let b='',q='',line=false,block=false;
+ for(let i=0;i<s.length;i++){const c=s[i],n=s[i+1];
+  if(line){if(c==='\n'){line=false;b+=' '}continue}
+  if(block){if(c==='*'&&n==='/'){block=false;i++}continue}
+  if(q){b+=c;if(c===BS&&i+1<s.length){b+=s[++i];continue}if(c===q){if(n===q)b+=s[++i];else q=''}continue}
+  if(c==='/'&&n==='*'){block=true;i++;continue}
+  if(c==='#'){line=true;continue}
+  if(c==='-'&&n==='-'&&(i+2>=s.length||/\s/.test(s[i+2]))){line=true;i++;continue}
+  if(c===Q1||c===Q2||c===Q3){q=c;b+=c;continue}
+  if(c===';'){if(b.trim())out.push(b.trim());b='';continue}
+  b+=c;
+ }
+ if(b.trim())out.push(b.trim());return out;
+}
+function sqlSplit(s){
+ const out=[];let b='',q='',d=0;
+ for(let i=0;i<s.length;i++){const c=s[i],n=s[i+1];
+  if(q){b+=c;if(c===BS&&i+1<s.length)b+=s[++i];else if(c===q){if(n===q)b+=s[++i];else q=''}continue}
+  if(c===Q1||c===Q2||c===Q3){q=c;b+=c}
+  else if(c==='('){d++;b+=c}else if(c===')'){d--;b+=c}
+  else if(c===','&&d===0){out.push(b.trim());b=''}else b+=c;
+ }
+ if(b.trim())out.push(b.trim());return out;
+}
+function sqlClose(s,pos){
+ let d=0,q='';
+ for(let i=pos;i<s.length;i++){const c=s[i],n=s[i+1];
+  if(q){if(c===BS){i++;continue}if(c===q){if(n===q)i++;else q=''}continue}
+  if(c===Q1||c===Q2||c===Q3)q=c;else if(c==='(')d++;else if(c===')'&&--d===0)return i;
+ }
+ return -1;
+}
+function sqlIdent(s){
+ const x=String(s||'').trim(),c=x[0];if(!x)return '';
+ if(c===Q3||c===Q1||c===Q2){let i=1;for(;i<x.length;i++){if(x[i]===c){if(x[i+1]===c){i++;continue}return x.slice(0,i+1)}}return ''}
+ if(c==='['){const i=x.indexOf(']');return i<0?'':x.slice(0,i+1)}
+ const m=x.match(/^[A-Za-z_$][\w$]*/);return m?m[0]:'';
+}
+function sqlName(s){
+ let n=String(s||'').trim().split('.').pop().trim(),c=n[0];
+ if((c===Q3||c===Q1||c===Q2)&&n[n.length-1]===c)n=n.slice(1,-1);
+ else if(c==='['&&n[n.length-1]===']')n=n.slice(1,-1);
+ return n.split(Q3+Q3).join(Q3).trim();
+}
+function sqlValue(raw){
+ const v=String(raw||'').trim();if(!v||/^NULL$/i.test(v))return '';
+ const q=v[0];
+ if(q===Q1||q===Q2){let o='';for(let i=1;i<v.length;i++){const c=v[i],n=v[i+1];
+  if(c===q){if(n===q){o+=q;i++;continue}break}
+  if(c===BS&&i+1<v.length){const z=v[++i];o+=({0:'\0',b:'\b',n:'\n',r:'\r',t:'\t',Z:String.fromCharCode(26)}[z]??z)}else o+=c;
+ }return o}
+ return v;
+}
+function parseSql(txt){
+ const tables={};let ignored=0,rowsRead=0;
+ for(const st of sqlStatements(txt)){
+  let m=st.match(/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?/i);
+  if(m){
+   const rest=st.slice(m[0].length),id=sqlIdent(rest);if(!id){ignored++;continue}
+   const name=sqlName(id);let open=id.length;while(/\s/.test(rest[open]||''))open++;
+   const close=rest[open]==='('?sqlClose(rest,open):-1;if(!name||close<0){ignored++;continue}
+   const cols=[];
+   for(const part of sqlSplit(rest.slice(open+1,close))){const first=sqlIdent(part);if(!first)continue;
+    if(/^(PRIMARY|UNIQUE|KEY|INDEX|CONSTRAINT|FOREIGN|CHECK|FULLTEXT|SPATIAL)$/i.test(sqlName(first)))continue;
+    const col=sqlName(first);if(col&&!cols.some(x=>x.toLowerCase()===col.toLowerCase()))cols.push(col);
+   }
+   if(cols.length)tables[name.toLowerCase()]={name,cols,rows:[]};continue;
+  }
+  m=st.match(/^(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO)\s+/i);
+  if(m){
+   const rest=st.slice(m[0].length),id=sqlIdent(rest);if(!id){ignored++;continue}
+   const name=sqlName(id);let at=id.length,insertCols=null;while(/\s/.test(rest[at]||''))at++;
+   if(rest[at]==='('){const ce=sqlClose(rest,at);if(ce<0){ignored++;continue}insertCols=sqlSplit(rest.slice(at+1,ce)).map(sqlName);at=ce+1}
+   const tail=rest.slice(at),vm=/\bVALUES?\b/i.exec(tail);if(!vm){ignored++;continue}
+   const values=tail.slice(vm.index+vm[0].length).trim();let tb=tables[name.toLowerCase()],pos=0,parsed=[];
+   while(pos<values.length){while(/[\s,]/.test(values[pos]||''))pos++;if(values[pos]!=='(')break;
+    const ce=sqlClose(values,pos);if(ce<0)break;parsed.push(sqlSplit(values.slice(pos+1,ce)).map(sqlValue));pos=ce+1;
+   }
+   if(!parsed.length){ignored++;continue}
+   if(!tb){const cols=insertCols&&insertCols.length?insertCols:parsed[0].map((_,i)=>'campo'+(i+1));tb=tables[name.toLowerCase()]={name,cols,rows:[]}}
+   if(insertCols){const map=tb.cols.map(c=>insertCols.findIndex(x=>x.toLowerCase()===c.toLowerCase()));for(const row of parsed)tb.rows.push(tb.cols.map((c,i)=>map[i]<0?'':(row[map[i]]??'')))}
+   else for(const row of parsed)tb.rows.push(tb.cols.map((c,i)=>row[i]??''));
+   rowsRead+=parsed.length;continue;
+  }
+  ignored++;
+ }
+ const result=Object.values(tables).filter(t=>t.cols.length);
+ if(result.some(t=>t.cols.length>100))throw new Error('Una tabla supera el límite de 100 columnas.');
+ if(result.some(t=>t.cols.some(c=>c.length>80)))throw new Error('Un nombre de columna supera los 80 caracteres permitidos.');
+ if(result.some(t=>t.rows.length>25000))throw new Error('Una tabla supera el límite de 25.000 registros.');
+ if(result.some(t=>t.rows.some(r=>r.some(v=>String(v).length>500))))throw new Error('Hay campos con más de 500 caracteres. Reduce el archivo antes de importarlo.');
+ return {tables:result,ignored,rowsRead};
+}
+function importSql(inp){
+ const f=inp.files&&inp.files[0];if(!f)return;
+ if(f.size>4*1024*1024){inp.value='';return info('El archivo supera el límite seguro de 4 MB. Exporta una copia más pequeña e inténtalo de nuevo.')}
+ const rd=new FileReader();rd.onerror=()=>{inp.value='';info('No se pudo leer el archivo. Comprueba que sea un archivo SQL válido.')};
+ rd.onload=()=>{
+  try{
+   const parsed=parseSql(String(rd.result||''));if(!parsed.tables.length)throw new Error('No encontré instrucciones CREATE TABLE ni INSERT INTO válidas.');
+   SQL_PENDING={file:f.name,tables:parsed.tables,ignored:parsed.ignored,rowsRead:parsed.rowsRead};
+   const summary=parsed.tables.map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+t.cols.length+'</td><td>'+t.rows.length.toLocaleString('es-CO')+'</td></tr>').join('');
+   modal('<h2>Revisar importación SQL</h2><p>Archivo: <b>'+esc(f.name)+'</b></p><p class="mu">'+parsed.tables.length+' tabla(s) detectada(s) · '+parsed.rowsRead.toLocaleString('es-CO')+' registro(s)</p><div class="table-wrap" style="max-height:300px;overflow:auto"><table><tr><th>Tabla</th><th>Columnas</th><th>Registros</th></tr>'+summary+'</table></div><p class="mu">No se ejecutarán instrucciones para borrar o modificar datos. Las tablas existentes se conservarán; las nuevas usarán un nombre alternativo si hace falta.</p><div class="ra2"><button type="button" class="s" onclick="cancelSqlImport()">Cancelar</button><button type="button" onclick="confirmSqlImport()">Importar tablas</button></div>');
+  }catch(e){SQL_PENDING=null;info('No se pudo preparar la importación: '+(e.message||'archivo SQL no válido'))}
+  inp.value='';
+ };
+ rd.readAsText(f);
+}
+function cancelSqlImport(){SQL_PENDING=null;closeM()}
+function confirmSqlImport(){
+ if(!SQL_PENDING)return;const p=SQL_PENDING,added=[];
+ for(const t of p.tables){const base=t.name.slice(0,110)||'Tabla SQL';let name=base,n=1;
+  while(S.forms[name]){n++;const suffix=' (SQL '+n+')';name=base.slice(0,120-suffix.length)+suffix}
+  S.forms[name]={cols:t.cols.slice(),rows:t.rows.map(r=>r.slice())};if(!S.imp.includes(name))S.imp.push(name);added.push(name);
+ }
+ S.sql=p.file;SQL_PENDING=null;save();closeM();draw();toast('Importación completada',added.length+' tabla(s) añadidas desde '+p.file);
+}
 /* ---------- render ---------- */
 function go(){view=(location.hash||'#inicio').slice(1);if(!TABS.some(t=>t[0]==view)||!allow(view))view=(TABS.find(t=>allow(t[0]))||['perfil'])[0];draw()}
 addEventListener('hashchange',go);
