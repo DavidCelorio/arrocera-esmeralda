@@ -242,6 +242,8 @@ const server = http.createServer(async (req, res) => {
         S.users.push({ u, n, em, pw: hash(pw), rol: 'Consulta', bl: false });
         saveDb();
         return send(res, 201, { ok: true });
+      }
+
       if (p === '/api/setup' && req.method === 'POST') {
         const d = await body(req), S = st();
         if (adminCount(S.users) >= MAX_ADMINS) return send(res, 409, { error: 'Se alcanzó el límite máximo de cinco administradores.', field: 'u' });
