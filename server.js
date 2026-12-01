@@ -230,7 +230,6 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/')) {
       if (p === '/api/vapid') return send(res, 200, { key: vapid ? vapid.publicKey : '' });
 
-<<<<<<< HEAD
       if (p === '/api/register' && req.method === 'POST') {
         if (tooMany(ip)) return send(res, 429, { error: 'Demasiados intentos. Espera 5 minutos.', field: 'pw' });
         const d = await body(req), S = st();
@@ -243,7 +242,6 @@ const server = http.createServer(async (req, res) => {
         S.users.push({ u, n, em, pw: hash(pw), rol: 'Consulta', bl: false });
         saveDb();
         return send(res, 201, { ok: true });
-=======
       if (p === '/api/setup' && req.method === 'POST') {
         const d = await body(req), S = st();
         if (adminCount(S.users) >= MAX_ADMINS) return send(res, 409, { error: 'Se alcanzó el límite máximo de cinco administradores.', field: 'u' });
@@ -256,7 +254,6 @@ const server = http.createServer(async (req, res) => {
         S.users.push(created);
         saveDb();
         return send(res, 200, { token: newSession(created), user: u, rev: db.rev, state: viewFor(created) });
->>>>>>> 81917cd (Add admin setup/recover endpoints, 5-admin limit and external stylesheet)
       }
 
       if (p === '/api/login' && req.method === 'POST') {
